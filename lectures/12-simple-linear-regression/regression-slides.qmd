@@ -1,0 +1,526 @@
+---
+title: "Simple linear regression"
+subtitle: "POLI 210 — Seminar 12"
+author: "Brad LeVeck"
+date: "2026-12-02"
+date-format: "MMMM D, YYYY"
+format:
+  revealjs:
+    theme: [simple, slides.scss]
+    slide-number: c/t
+    width: 1280
+    height: 720
+    center: false
+    transition: none
+    embed-resources: true
+    code-overflow: wrap
+    include-after-body: math-fonts.html
+  typst:
+    fontsize: 21pt
+    template-partials: [typst-show.typ]
+execute:
+  echo: true
+  warning: false
+  message: false
+  cache: false
+fig-format: png
+fig-dpi: 180
+fig-width: 10
+fig-height: 3.1
+---
+
+```{r}
+#| include: false
+source("R/figures.R")
+```
+
+## Three questions for a regression
+
+1. **Fit:** Which line summarizes the observations best?
+2. **Meaning:** What population quantity does its slope describe?
+3. **Uncertainty:** How much might the estimated slope vary across samples?
+
+The answers involve different assumptions.
+
+We will connect regression to conditional means, difference in means,
+and the bootstrap.
+
+## A familiar political relationship
+
+```{r}
+#| echo: false
+plot_elections
+```
+
+$X$: Democratic presidential vote. $Y$: Democratic House vote.
+
+::: {.source}
+Jacobson teaching extract: 328 observed district-elections in 2014, not an election census.
+Both variables are two-party percentages. Presidential vote is from the most recent presidential election.
+:::
+
+## A line summarizes the relationship
+
+```{r}
+#| echo: false
+plot_election_line
+```
+
+A fitted value is $\widehat y_i=\widehat\beta_0+\widehat\beta_1x_i$.
+
+The line gives one prediction at each value of $X$.
+
+## Least squares measures vertical discrepancies
+
+```{r}
+#| echo: false
+#| fig-height: 2.6
+plot_residual_segments
+```
+
+$$\widehat\epsilon_i=y_i-\widehat y_i,\qquad
+\operatorname{SSE}(b_0,b_1)=\sum_{i=1}^n(y_i-b_0-b_1x_i)^2.$$
+
+OLS chooses the intercept and slope that minimize SSE.
+
+## Fitting the line in R
+
+```{r}
+fit <- lm(dv ~ dpres, data = election14)
+coef(fit)
+```
+
+- `dv ~ dpres` puts the outcome on the left and predictor on the right.
+- `lm()` includes an intercept by default.
+- The formula specifies a relationship to fit; it does not establish causation.
+
+A line can be fitted even when the conditional mean is curved.
+
+## The units determine the interpretation
+
+$$\widehat{\text{House vote}}=-7.10+1.059\,\text{Presidential vote}.$$
+
+A **10-percentage-point** difference in presidential vote corresponds to
+about **10.59 percentage points** in fitted House vote.
+
+The intercept predicts House vote at presidential vote zero, far outside these data.
+
+```{r}
+coef(lm(dv ~ I(dpres - 50), data = election14))
+```
+
+Centering at 50 gives a useful intercept and leaves the slope unchanged.
+
+## Predictions and residuals
+
+```{r}
+predict(fit, newdata = data.frame(dpres = c(40, 50, 60)))
+head(residuals(fit), 3)
+```
+
+- A positive residual means the observed outcome is above its fitted value.
+- A residual belongs to an observed district; a prediction can refer to a new one.
+- Use the same variable name in `newdata` as in the model.
+
+Extrapolating beyond the observed range requires additional justification.
+
+## Correlation measures linear association
+
+$$r=\frac{s_{XY}}{s_Xs_Y},\qquad -1\leq r\leq1.$$
+
+```{r}
+cor(election14$dpres, election14$dv)
+```
+
+- Correlation has no units and treats $X$ and $Y$ symmetrically.
+- A regression slope has units of $Y$ per unit of $X$.
+- Zero correlation can coexist with a strong **nonlinear** relationship.
+- Neither statistic establishes a causal effect.
+
+## The slope connects correlation to units
+
+$$\widehat\beta_1=r\frac{s_Y}{s_X},\qquad
+\widehat\beta_0=\overline Y-\widehat\beta_1\overline X.$$
+
+```{r}
+#| echo: false
+#| fig-height: 3.3
+#| fig-width: 7
+#| out-width: "70%"
+#| fig-align: center
+plot_geometry
+```
+
+OLS passes through $(\overline X,\overline Y)$ and predicts $r$ outcome SDs for one predictor SD.
+
+## Fit relative to predicting the mean
+
+$$R^2=1-\frac{\sum_i(y_i-\widehat y_i)^2}{\sum_i(y_i-\overline y)^2}.$$
+
+Here, $R^2=$ `r round(r2,3)`: the fitted line reduces in-sample squared error
+by about `r round(100*r2,1)`% relative to predicting the same mean for every district.
+
+For simple OLS **with an intercept**, $R^2=r^2$.
+
+A high $R^2$ does not establish a causal relationship, a linear CEF, or accurate
+predictions in a different population.
+
+## The conditional expectation function
+
+$$m(x)=E[Y\mid X=x].$$
+
+```{r}
+#| echo: false
+#| fig-height: 2.75
+plot_binned
+```
+
+These binned sample averages suggest the shape of the CEF; they do not reveal it exactly.
+
+## A linear CEF is a substantive restriction
+
+If $m(x)=\beta_0+\beta_1x$, the same change in $X$ gives the same change in the mean:
+
+$$m(40)-m(30)=m(70)-m(60)=10\beta_1.$$
+
+That equality could be false even when a straight line is a useful summary.
+
+Two possible goals:
+
+- Describe the **actual conditional mean** at each $x$.
+- Describe the **best straight-line approximation** over a population.
+
+## A curved mean can be politically plausible
+
+```{r}
+#| echo: false
+plot_wait_cef
+```
+
+In this hypothetical population, waiting time falls with income but eventually levels off.
+
+The local change in the mean is larger at low incomes.
+
+## A best line still exists
+
+```{r}
+#| echo: false
+plot_wait_projection
+```
+
+The **linear projection** summarizes the curve. It can miss the conditional mean
+at particular incomes, including within the data range.
+
+::: {.source}
+Conceptual framing follows Blackwell, “What is Regression?”, slides 37–46. Figure generated for this course.
+:::
+
+## Best among lines, under squared loss
+
+The population coefficients minimize
+
+$$E\big[(Y-b_0-b_1X)^2\big].$$
+
+Equivalently, they give the closest line to $m(X)$ under population-weighted squared loss.
+
+$$\beta_1=\frac{\operatorname{Cov}(X,Y)}{\operatorname{Var}(X)},\qquad
+\beta_0=E[Y]-\beta_1E[X].$$
+
+Finite second moments and $\operatorname{Var}(X)>0$ suffice for this definition.
+A straight CEF and Normal errors are unnecessary.
+
+## The population determines the approximation
+
+```{r}
+#| echo: false
+plot_weighting
+```
+
+A different distribution of incomes gives different parts of the same curve more weight.
+
+The projection slope is not generally the change in the CEF at every $x$.
+
+## What does a curved CEF change?
+
+Write the projection error as $u=Y-(\beta_0+\beta_1X)$.
+
+$$E[u]=0,\qquad E[Xu]=0,$$
+
+but $E[u\mid X=x]$ can differ from zero when the CEF is curved.
+
+- The coefficients still describe the population best line.
+- Interpreting the slope as a constant conditional-mean change would overstate it.
+- Pointwise mean predictions and their intervals can miss systematic curvature.
+- Valid inference still needs an appropriate sampling model and standard errors.
+
+## Break
+
+When we return: residuals, inference, transformations, and a bootstrap.
+
+Question to consider: with a binary predictor, how many conditional means are there?
+
+## Residual patterns answer different questions
+
+```{r}
+#| echo: false
+plot_diagnostics
+```
+
+**Curvature:** the straight line misses conditional means.
+
+**Changing spread:** one common error variance may be a poor basis for standard errors.
+
+Neither pattern prevents calculating the OLS line.
+
+## Leverage and influence deserve a closer look
+
+```{r}
+#| echo: false
+plot_leverage
+```
+
+An unusual $X$ value gives a point **leverage**. Its actual effect on the fit is **influence**.
+
+Investigate data quality and report sensitivity; an unusual observation need not be an error.
+
+## A binary predictor connects to difference in means
+
+For $D\in\{0,1\}$, there are only two conditional means:
+
+$$E[Y\mid D]=\mu_0+(\mu_1-\mu_0)D.$$
+
+OLS with an intercept gives exactly
+
+$$\widehat\beta_0=\overline Y_0,\qquad
+\widehat\beta_1=\overline Y_1-\overline Y_0.$$
+
+The line joins the two means without imposing a restriction on them.
+Causal interpretation depends on how treatment was assigned.
+
+## Assumptions depend on the claim
+
+| Claim | What supports it? |
+|---|---|
+| Sample OLS fit | Variation in $X$; least-squares calculation |
+| Population best line | Suitable sampling, finite moments, variation in $X$ |
+| Exact textbook $t$ inference | Linear CEF and independent Normal errors with common variance |
+| Large-sample inference | Suitable moments/design and a valid standard error |
+
+::: {.small}
+Normality is not required for OLS to be meaningful. Independence is primarily
+a design question: repeated districts, households, and common shocks matter.
+A quiet residual plot cannot establish it.
+:::
+
+## Reading the coefficient table
+
+```{r}
+coef(summary(fit))
+```
+
+Each row gives an estimate, its default standard error, a $t$ statistic,
+and a two-sided $p$-value for a zero coefficient.
+
+$$t=\frac{\widehat\beta_1-0}{\widehat{\operatorname{SE}}(\widehat\beta_1)}.$$
+
+These are R's **conventional model-based** standard errors.
+The software does not verify the assumptions for us.
+
+## An interval or a different null value
+
+```{r}
+confint(fit, "dpres")
+```
+
+For $H_0:\beta_1=1$, use
+
+$$t=\frac{\widehat\beta_1-1}{\widehat{\operatorname{SE}}(\widehat\beta_1)}.$$
+
+Under the textbook Normal model, compare with $t_{n-2}$.
+With suitable large-sample conditions, use an appropriate SE and Normal approximation.
+
+A test of slope zero concerns the linear association. It does not test whether
+**every possible relationship** is absent.
+
+## A mean interval and a prediction interval
+
+```{r}
+#| echo: false
+plot_intervals
+```
+
+The narrower interval estimates a **conditional mean**. The wider interval predicts
+**one new district outcome**, adding individual variation.
+
+::: {.source}
+Illustrates `predict(fit, newdata, interval="confidence")` versus `"prediction"`.
+These are pointwise textbook-model intervals, not a claim of validated coverage for this extract.
+:::
+
+## Transformations change the scale of the question
+
+```{r}
+#| echo: false
+#| fig-width: 10
+#| fig-height: 3.1
+grid::grid.newpage()
+grid::pushViewport(grid::viewport(layout = grid::grid.layout(1, 2)))
+print(plot_district_raw, vp = grid::viewport(layout.pos.col = 1))
+print(plot_district_log, vp = grid::viewport(layout.pos.col = 2))
+```
+
+435 districts in the older 105th-Congress teaching file. Logging both variables
+makes multiplicative comparisons easier to see.
+
+## Logs turn ratios into differences
+
+| Density | 10 | 100 | 1,000 | 10,000 |
+|---|---:|---:|---:|---:|
+| `log10(density)` | 1 | 2 | 3 | 4 |
+
+A one-unit increase on this log scale means multiplying density by **10**.
+
+```{r}
+log_model <- lm(log10(foreign_born) ~ log10(density),
+                data = districts)
+coef(log_model)
+```
+
+Logs require positive values. Changing the scale changes what the coefficient means.
+
+## The coefficient now describes proportional comparisons
+
+$$\widehat{\log_{10}(Y)}=3.469+0.363\log_{10}(X),\qquad
+\widetilde Y=10^{3.469}X^{0.363}.$$
+
+Multiplying density by $c$ multiplies the back-transformed fitted value by $c^{0.363}$:
+
+- **Double** density: multiply by $2^{0.363}\approx1.286$, about **29% higher**.
+- **Tenfold** density: multiply by $10^{0.363}\approx2.31$.
+
+::: {.small}
+This describes fitted log counts, not an additive increase of 0.363 people.
+Back-transforming a fitted log mean gives a geometric mean, not automatically
+the arithmetic conditional mean of the original outcome. A transform does not establish causation.
+:::
+
+## A bootstrap for unequal group variances
+
+```{r}
+#| echo: false
+plot_campaign
+```
+
+Hypothetical randomized fundraising study: 240 people receive a plain appeal,
+80 receive a revised appeal. Each person contributes one observation.
+
+The revised arm has more variable donations.
+
+## The estimate stays familiar; its SE needs care
+
+```{r}
+#| echo: false
+knitr::kable(arm_summary, digits=2,
+ col.names=c("Treatment", "People", "Mean (USD)", "SD (USD)"))
+```
+
+The OLS slope is `r round(coef(campaign_fit)[2],2)` dollars, exactly the difference in arm means.
+
+With independent arms, a variance estimate that allows different spreads is
+
+$$\widehat{\operatorname{SE}}(\widehat\beta_1)
+=\sqrt{\frac{s_1^2}{n_1}+\frac{s_0^2}{n_0}}.$$
+
+The conventional SE assumes a common variance; these groups have different spreads.
+
+## Resample the units that generated the uncertainty
+
+For each bootstrap replication:
+
+1. Sample 240 people **with replacement within the plain arm**.
+2. Sample 80 people **with replacement within the revised arm**.
+3. Fit the regression again and save its treatment coefficient.
+
+This preserves the two observed outcome distributions and their different spreads.
+
+We approximate sampling uncertainty, conditional on the arm sizes.
+We do **not** impose a null effect by shuffling labels.
+
+## The bootstrap in a few lines of R
+
+```{r}
+#| eval: false
+control <- subset(campaign, treatment == 0)
+treated <- subset(campaign, treatment == 1)
+set.seed(1203)
+boot_slopes <- replicate(2000, {
+  b0 <- control[sample.int(nrow(control), replace = TRUE), ]
+  b1 <- treated[sample.int(nrow(treated), replace = TRUE), ]
+  coef(lm(donation ~ treatment, data = rbind(b0, b1)))["treatment"]
+})
+sd(boot_slopes)
+quantile(boot_slopes, c(.025, .975))
+```
+
+Resampling each complete row keeps the treatment–outcome pairing intact.
+
+## A sampling distribution from the observed arms
+
+```{r}
+#| echo: false
+#| fig-height: 2.6
+plot_bootstrap
+```
+
+::: {.small}
+Conventional pooled SE: **`r round(pooled_se,2)`**. Separate-variance SE:
+**`r round(welch_se,2)`**. Bootstrap SE: **`r round(boot_se,2)`**.
+
+Approximate 95% percentile interval: **[`r round(boot_ci[1],2)`, `r round(boot_ci[2],2)`] dollars**.
+These numbers describe this simulated sample; larger SEs are not a universal bootstrap result.
+:::
+
+## What resampling does and does not resolve
+
+- Independent people: resample people. Household assignment: resample whole households.
+- More bootstrap repetitions stabilize the calculation; they do not add study participants.
+- Resampling cannot repair confounding, omitted populations, or a misleading target.
+- A coefficient interval does not automatically provide a prediction interval for a new outcome.
+
+A percentile interval is an approximation. It can perform poorly with very small
+samples, extreme tails, or influential observations.
+
+## The regression workflow
+
+1. Define the outcome, predictor, units, and target population.
+2. Plot, fit, and interpret the coefficients on their actual scales.
+3. Ask whether the line estimates a CEF or summarizes one.
+4. Investigate curvature, spread, and influential observations.
+5. Match uncertainty calculations to the sampling or assignment design.
+
+An honest linear approximation can be useful even when the CEF is curved.
+
+## Reading and references
+
+- Speegle and Clair, *Probability, Statistics, and Data*, [Chapter 11](https://probstatsdata.com/SimpleReg.html), especially 11.1–11.6.
+- Matthew Blackwell, [“What is Regression?”](https://www.mattblackwell.org/files/teaching/gov2000/s07-what-is-regression-slides-print.pdf), slides 37–46. Used with permission.
+- Congressional election teaching extract: [Gary Jacobson, Harvard Dataverse](https://doi.org/10.7910/DVN/29559).
+- District demographics: older POLI 210 105th-Congress teaching file and regression example.
+
+Cross-validation (11.7) and the bias–variance tradeoff (11.8) are deferred.
+
+## Optional: why the best line approximates the CEF
+
+Write $Y=m(X)+\epsilon$, where $E[\epsilon\mid X]=0$.
+For any line $\ell(X)=b_0+b_1X$,
+
+$$E[(Y-\ell(X))^2]
+=E[\epsilon^2]+E[(m(X)-\ell(X))^2].$$
+
+The cross term vanishes because
+
+$$E[\epsilon(m(X)-\ell(X))]
+=E[(m(X)-\ell(X))E[\epsilon\mid X]]=0.$$
+
+The first term does not depend on the line. Minimizing the total therefore
+minimizes the squared distance from the CEF.

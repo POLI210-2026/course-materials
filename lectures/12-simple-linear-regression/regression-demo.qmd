@@ -1,0 +1,365 @@
+---
+title: "Simple linear regression: R demonstration"
+subtitle: "POLI 210 — Seminar 12"
+author: "Brad LeVeck"
+date: "2026-12-02"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    theme: cosmo
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+  cache: false
+  error: false
+fig-width: 8
+fig-height: 4.4
+---
+
+Open `poli210-seminar12.Rproj`. Run the setup first, then the sections in order.
+This demo uses the bundled files in `data/`; it does not need the instructor's
+Dropbox folder or an internet connection to download data.
+
+If needed, install packages once in the Console:
+`install.packages(c("dplyr", "ggplot2", "knitr", "rmarkdown"))`.
+
+```{r}
+#| label: setup
+source("R/setup.R")
+```
+
+The two historical datasets contain real observations. The polling-place
+example and fundraising experiment below are **simulated teaching examples**.
+See `data/SOURCES.txt` for provenance and definitions.
+
+# 1. A district-election regression
+
+In this extract, `dv` is Democratic House two-party vote percentage, and
+`dpres` is Democratic presidential two-party vote percentage in the current
+or most recent presidential election. Use one election year here, rather
+than treating repeated district observations as independent.
+The 2014 extract has 328 rows; it is not a census of districts.
+
+```{r}
+election14 <- elections |>
+  filter(year == 2014, !is.na(dv), !is.na(dpres))
+nrow(election14)
+range(election14$dpres)
+
+ggplot(election14, aes(dpres, dv)) +
+  geom_point(alpha = .5) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "Democratic presidential vote (%)",
+       y = "Democratic House vote (%)")
+
+fit <- lm(dv ~ dpres, data = election14)
+coef(fit)
+```
+
+**Pause:** Interpret a 10-percentage-point difference in `dpres`. Why is the
+uncentered intercept less useful than the slope in this example?
+
+```{r}
+10 * coef(fit)["dpres"]
+fit_centered <- lm(dv ~ I(dpres - 50), data = election14)
+coef(fit_centered)
+predict(fit, newdata = data.frame(dpres = c(40, 50, 60)))
+```
+
+This is an association across districts. It does not tell us how the same
+district would vote after an intervention changing presidential support.
+
+# 2. Least squares, correlation, and fit
+
+The fitted line chooses the smallest sum of squared **vertical** residuals.
+Compare it with the 45-degree line, which predicts identical House and
+presidential vote shares.
+
+```{r}
+election14 <- election14 |>
+  mutate(fitted = fitted(fit), residual = residuals(fit))
+head(select(election14, dpres, dv, fitted, residual))
+sse_ols <- sum(election14$residual^2)
+sse_equal_vote <- sum((election14$dv - election14$dpres)^2)
+c(OLS = sse_ols, equal_vote_line = sse_equal_vote)
+
+r <- cor(election14$dpres, election14$dv)
+slope_from_r <- r * sd(election14$dv) / sd(election14$dpres)
+intercept_from_means <- mean(election14$dv) -
+  slope_from_r * mean(election14$dpres)
+c(intercept_from_means, slope_from_r)
+coef(fit)
+
+sst <- sum((election14$dv - mean(election14$dv))^2)
+c(R_squared = 1 - sse_ols/sst, r_squared = r^2)
+summary(fit)$r.squared
+```
+
+The correlation is unchanged by a positive change of units. The slope changes
+with its units. The identity $R^2=r^2$ applies to simple OLS with an intercept.
+
+# 3. A curved conditional mean and its best line
+
+Imagine a population in which income is associated with polling-place waiting
+time. Income is in thousands of dollars. We specify the true conditional mean
+so that we can compare a line with something known:
+
+$$m(x)=5+55e^{-x/60}.$$
+
+`rgamma()` below draws positive waiting times with that conditional mean.
+For Gamma(shape, scale), the mean is `shape * scale`. No Gamma calculations
+are needed to understand the regression.
+
+```{r}
+set.seed(1204)
+voters <- data.frame(income = 20 + 180 * rbeta(500, 2, 5))
+voters$wait <- rgamma(500, shape = 8,
+                     scale = wait_mean(voters$income)/8)
+wait_fit <- lm(wait ~ income, data = voters)
+coef(wait_fit)
+
+grid <- data.frame(income = seq(20, 200, length.out = 200))
+grid$true_mean <- wait_mean(grid$income)
+grid$fitted_line <- predict(wait_fit, newdata = grid)
+
+ggplot(voters, aes(income, wait)) +
+  geom_point(alpha = .25) +
+  geom_line(data = grid, aes(y = true_mean, color = "Known CEF"),
+            linewidth = 1.2) +
+  geom_line(data = grid, aes(y = fitted_line, color = "Sample OLS"),
+            linewidth = 1.2) +
+  scale_color_manual(values = c("Known CEF" = col_cef,
+                               "Sample OLS" = col_line), name = NULL) +
+  labs(x = "Income ($1,000s)", y = "Wait (minutes)")
+```
+
+**Pause:** Is the fitted slope the change in the true CEF at every income?
+Can it still summarize the population? Would increasing the sample size make
+the curve itself straight?
+
+The helper `projection()` uses numerical integration to find the population
+best line. Students do not need to reproduce the integration.
+
+```{r}
+projection()              # Population target
+coef(wait_fit)            # Sample estimate of that target
+projection(5, 2)          # Same CEF, more weight on high-income voters
+```
+
+A different distribution of $X$ changes which portions of a nonlinear CEF
+matter most to the best line.
+
+# 4. Residuals and influential observations
+
+Start with curvature and spread. A residual plot can help assess a straight
+mean approximation; it cannot establish independence or causality.
+
+```{r}
+plot(wait_fit, which = 1)
+plot(fit, which = 1)
+```
+
+A high-leverage observation has an unusual predictor value. Influence also
+reflects how the observation's outcome changes the fit.
+This comparison is a sensitivity check, not a rule to delete observations.
+
+```{r}
+influence_index <- which.max(cooks.distance(fit))
+election14[influence_index, c("source_row", "stcd", "dpres", "dv")]
+fit_without_one <- lm(dv ~ dpres, data = election14[-influence_index, ])
+rbind(all_rows = coef(fit), without_one = coef(fit_without_one))
+```
+
+Ask how the data were generated. Repeated districts, household members, or
+shared political shocks can create dependence even if residuals look quiet.
+
+# 5. Conventional inference and two kinds of interval
+
+These commands illustrate the textbook's linear, independent, common-variance
+Normal-error model. They do not verify that model for the election data.
+Under weaker large-sample assumptions, valid inference needs an appropriate
+standard error, rather than automatically reusing the conventional one.
+
+```{r}
+summary(fit)
+confint(fit, "dpres")
+
+# A hypothesis other than slope = 0:
+coefficient_table <- coef(summary(fit))
+t_for_one <- (coef(fit)["dpres"] - 1) /
+  coefficient_table["dpres", "Std. Error"]
+p_for_one <- 2 * pt(-abs(t_for_one), df = df.residual(fit))
+c(t = t_for_one, p = p_for_one)
+
+new_district <- data.frame(dpres = 50)
+predict(fit, new_district, interval = "confidence")
+predict(fit, new_district, interval = "prediction")
+```
+
+The first interval estimates the mean at `dpres = 50`; the second predicts a
+new outcome there. The prediction interval includes individual variation
+and is wider. These are **pointwise** intervals.
+
+```{r}
+new_x <- data.frame(dpres = seq(20, 90, length.out = 120))
+mean_bounds <- predict(fit, new_x, interval = "confidence")
+individual_bounds <- predict(fit, new_x, interval = "prediction")
+bounds <- data.frame(new_x, fit = mean_bounds[, "fit"],
+  mean_low = mean_bounds[, "lwr"], mean_high = mean_bounds[, "upr"],
+  new_low = individual_bounds[, "lwr"], new_high = individual_bounds[, "upr"])
+ggplot(bounds, aes(dpres, fit)) +
+  geom_ribbon(aes(ymin = new_low, ymax = new_high), fill = "#e4b676", alpha = .35) +
+  geom_ribbon(aes(ymin = mean_low, ymax = mean_high), fill = col_line, alpha = .55) +
+  geom_line(color = col_line) +
+  labs(x = "Presidential vote (%)", y = "House vote (%)",
+       subtitle = "95% working-model intervals: mean (blue), new outcome (tan)")
+```
+
+# 6. Logs and proportional comparisons
+
+These are foreign-born **counts**, not percentages. Both variables are positive
+in all 435 districts in this older teaching file. The file identifies the
+105th Congress, but its underlying demographic reference year is not documented
+in the available file. Treat it as a historical illustration.
+
+```{r}
+summary(districts[c("density", "foreign_born")])
+ggplot(districts, aes(density, foreign_born)) +
+  geom_point(alpha = .4) + geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "Residents per square mile", y = "Foreign-born residents (count)")
+
+ggplot(districts, aes(log10(density), log10(foreign_born))) +
+  geom_point(alpha = .4) + geom_smooth(method = "lm", se = FALSE) +
+  labs(x = "log10(residents per square mile)", y = "log10(foreign-born count)")
+
+log_model <- lm(log10(foreign_born) ~ log10(density), data = districts)
+coef(log_model)
+beta <- unname(coef(log_model)[2])
+data.frame(density_multiplier = c(2, 10),
+           fitted_count_multiplier = c(2, 10)^beta,
+           percent_difference = 100 * (c(2, 10)^beta - 1))
+```
+
+For the log–log model, doubling $X$ multiplies the back-transformed fit by
+$2^{\widehat\beta_1}$. It does not add $\widehat\beta_1$ people.
+
+```{r}
+predicted_logs <- predict(log_model, newdata = data.frame(density = c(500, 1000)))
+data.frame(density = c(500, 1000), predicted_log10 = predicted_logs,
+           back_transformed_fit = 10^predicted_logs)
+```
+
+The line estimates a mean **on the log scale**, if that CEF is linear.
+Exponentiating that mean gives the conditional geometric mean. It does not
+usually give $E[Y\mid X]$ on the original scale. We are using ratios of fitted
+log-scale summaries here, not claiming an arithmetic mean-count model.
+
+# 7. A binary treatment coefficient
+
+This is a **simulated individual-level randomized fundraising experiment**,
+not data from an actual campaign. Each independent person receives one appeal.
+Group sizes are 240 plain appeals and 80 revised appeals. In the generating
+population, donations have means 8 and 12 dollars and SDs 4 and 12 dollars.
+The population mean treatment effect is 4 dollars.
+
+```{r}
+campaign <- make_campaign(seed = 1202)
+arm_summary <- campaign |> group_by(treatment) |>
+  summarise(n = n(), mean = mean(donation), sd = sd(donation), .groups = "drop")
+arm_summary
+campaign_fit <- lm(donation ~ treatment, data = campaign)
+coef(campaign_fit)
+with(campaign, mean(donation[treatment == 1]) - mean(donation[treatment == 0]))
+
+ggplot(campaign, aes(factor(treatment), donation)) +
+  geom_boxplot() + labs(x = "Appeal (0 = plain, 1 = revised)", y = "Donation ($)")
+```
+
+The coefficient equals the difference in means, regardless of equal variances.
+The default regression SE pools an error variance; the separate-variance
+formula connects directly to the earlier two-sample mean comparison.
+
+```{r}
+pooled_se <- coef(summary(campaign_fit))["treatment", "Std. Error"]
+separate_se <- sqrt(sum(arm_summary$sd^2 / arm_summary$n))
+c(pooled = pooled_se, separate_variances = separate_se)
+t.test(donation ~ treatment, data = campaign) # Reports mean(0) - mean(1)!
+```
+
+Be careful with direction: this `t.test()` formula orders groups as 0 then 1,
+so its reported difference/interval has the opposite sign to the regression
+coefficient for treatment. Reordering the groups changes direction, not evidence.
+
+# 8. Resample people within arms
+
+Retain the two arm sizes and each row's treatment–outcome pairing. Conditional
+on the sample, repeated resampling approximates the sampling distribution of
+the estimated slope for independent people from these two populations.
+
+```{r}
+control <- subset(campaign, treatment == 0)
+treated <- subset(campaign, treatment == 1)
+set.seed(1203)
+boot_slopes <- replicate(2000, {
+  b0 <- control[sample.int(nrow(control), replace = TRUE), ]
+  b1 <- treated[sample.int(nrow(treated), replace = TRUE), ]
+  unname(coef(lm(donation ~ treatment, data = rbind(b0, b1)))["treatment"])
+})
+
+bootstrap_se <- sd(boot_slopes)
+bootstrap_ci <- quantile(boot_slopes, c(.025, .975))
+c(pooled_SE = pooled_se, separate_SE = separate_se, bootstrap_SE = bootstrap_se)
+bootstrap_ci
+
+ggplot(data.frame(slope = boot_slopes), aes(slope)) +
+  geom_histogram(bins = 35, fill = "#81adbe", color = "white") +
+  geom_vline(xintercept = coef(campaign_fit)["treatment"], color = col_line) +
+  geom_vline(xintercept = bootstrap_ci, color = col_cef, linetype = 2) +
+  labs(x = "Bootstrap treatment coefficient ($)", y = "Replications")
+```
+
+The vertical solid line is the observed coefficient, not the null of zero.
+The dashed lines give an approximate 95% percentile interval.
+
+**Pause:** Why resample separately? What assumption would fail if we resampled
+all residuals from one common pool? What would change if whole households had
+received the appeals?
+
+For a general regression with IID random predictor–outcome pairs, resample
+**complete rows** and refit. Here, stratifying by treatment preserves the
+experiment's fixed arm sizes. If observations come in independent clusters,
+resample clusters intact; the number of clusters matters.
+
+# Optional. Repeated samples and non-Normal errors
+
+This short simulation parallels PSD 11.6. Keep the $X$ values fixed; the errors
+are independent and centered but skewed. The conditional mean is still linear.
+Compare the average estimated slope with its true value of 3.
+
+```{r}
+set.seed(1210)
+x <- seq(0, 10, length.out = 80)
+simulation <- replicate(1500, {
+  y <- 10 + 3*x + rexp(length(x), rate = 1/5) - 5
+  model <- lm(y ~ x)
+  interval <- confint(model, "x")
+  c(slope = coef(model)[[2]], covers = interval[1] <= 3 && 3 <= interval[2])
+})
+c(mean_slope = mean(simulation["slope", ]),
+  coverage = mean(simulation["covers", ]),
+  Monte_Carlo_SE = sqrt(.95 * .05 / ncol(simulation)))
+```
+
+Normal errors are not needed for unbiased coefficients under a correctly
+specified linear mean. The exact $t$ reference does require Normality; its
+large-sample approximation may still work here. One successful simulation
+is not a universal guarantee for skewed or heavy-tailed data.
+
+# References
+
+[PSD Chapter 11](https://probstatsdata.com/SimpleReg.html) supplies the main
+sequence and R commands. The CEF/projection distinction follows
+[Blackwell's slides 37–46](https://www.mattblackwell.org/files/teaching/gov2000/s07-what-is-regression-slides-print.pdf).
+The district log example adapts the earlier POLI 210 regression demonstration.

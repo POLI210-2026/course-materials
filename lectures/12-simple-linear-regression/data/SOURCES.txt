@@ -1,0 +1,54 @@
+POLI 210 Seminar 12: Simple linear regression, December 2, 2026
+
+ELECTIONS (real observations)
+Gary Jacobson (2015), Harvard Dataverse, doi:10.7910/DVN/29559.
+https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/29559
+The same selected teaching extract used in Seminars 8 and 9: 9,337 rows,
+1946-2014. This is NOT an election census. The demo restricts to 328 observed
+2014 district-elections with both dv and dpres present.
+dv: current Democratic House two-party vote percentage.
+dvp: previous Democratic House two-party vote percentage.
+dpres: Democratic presidential two-party vote percentage in the current or
+most recent presidential election. In 2014 this refers to the earlier
+presidential election. Missing values are never changed to zero.
+source_row identifies the original extract row. stcd uses the original state
+index, not a FIPS code. No Voteview join is needed for this seminar.
+Use associations descriptively. Observed district relationships are not
+individual voter behavior or estimates of an intervention.
+
+DISTRICT DEMOGRAPHICS (real observations)
+Course-provided historical Stata file congress_105_district_demo.dta from
+POLI 210's earlier regression demonstration. 435 congressional districts.
+Extracted without dropping rows or imputing values:
+  state <- STATE; district <- CD; density <- POPSQMI;
+  foreign_born <- FORBORN; population <- POPULATN.
+density is population per square mile; foreign_born is a COUNT of residents,
+not a share or percentage. All density and foreign_born values are positive.
+The available file identifies the 105th Congress but lacks informative variable
+labels/source documentation for the demographic reference year. No more
+specific Census-year attribution is asserted. Treat as a historical teaching
+example. Original file retained in the instructor's course archive.
+
+SIMULATIONS (not empirical research findings)
+R/setup.R defines make_campaign(), wait_mean(), income_density(), projection().
+Fundraising population: control donations Gamma(shape=4,scale=2), mean=8,
+variance=16; treatment Gamma(shape=1,scale=12), mean=12, variance=144.
+Individuals independent; fixed arm sizes 240 and 80; population effect 4 dollars.
+Seed 1202 for seminar, seed 1209 for B5. This is a hypothetical randomized
+experiment and superpopulation illustration, not observed campaign data.
+Polling-place example: income=20+180*Beta(2,5), in thousands of dollars;
+m(x)=5+55*exp(-x/60), waiting times Gamma(shape=8,scale=m(x)/8).
+Population projection uses numerical integration; alternate income distribution
+Beta(5,2) retains exactly the same conditional mean function.
+
+READINGS
+PSD Chapter 11: https://probstatsdata.com/SimpleReg.html
+Blackwell: https://www.mattblackwell.org/files/teaching/gov2000/s07-what-is-regression-slides-print.pdf
+Section 4, slides 37-46, motivates CEF versus projection. Used with permission
+as previously supplied by the instructor; all new graphics generated in R.
+
+Prepared and sources inspected December 1, 2026. Draft only.
+
+Original district Stata SHA256: c704f454f77dd0477946e2dd3d6eab3c8722c342b0ae3de9144bac0f98f1c536
+elections.csv SHA256: 9bc7ed385a7eb67c90276e96b254a4b996b5b10eeb4a24ddb590c8c0a39d5b54
+district-demographics.csv SHA256: 591411795f00087da8aee41fe050058f86f2c1f0c7b3f41e32029e1283df4143

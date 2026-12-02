@@ -1,0 +1,60 @@
+---
+title: "Meeting 12: Simple linear regression"
+subtitle: "December 2, 2026 · 1:30-4:20 p.m. · COB1 205"
+---
+
+## Before class
+
+Read Speegle and Clair, *Probability, Statistics, and Data*,
+[Chapter 11, Sections 11.1–11.6](https://probstatsdata.com/SimpleReg.html).
+Bring your laptop. **A7 is due at 1:30 p.m.**
+
+## Lecture materials
+
+- [Open the lecture slides](../../lectures/12-simple-linear-regression/regression-slides.html)
+- [Download the slide PDF](../../lectures/12-simple-linear-regression/regression-slides.pdf)
+- [Download the runnable demo bundle (ZIP)](../../lectures/12-simple-linear-regression/seminar12-demo.zip){download="seminar12-demo.zip"}
+- [Read the demonstration with its output](../../lectures/12-simple-linear-regression/regression-demo.html)
+- [Download the demonstration QMD](../../lectures/12-simple-linear-regression/regression-demo.qmd){download="regression-demo.qmd"}
+- [Editable sources and build instructions](https://github.com/POLI210-2026/course-materials/tree/main/lectures/12-simple-linear-regression)
+
+Use arrow keys to navigate the browser slides. The PDF is a printable,
+offline copy. The demo HTML shows saved code and results; it does not run R
+in your browser.
+
+Download and extract the **ZIP**, open `poli210-seminar12.Rproj` in RStudio,
+then open `regression-demo.qmd`. The ZIP includes the datasets and helper
+script needed by the QMD. If needed, install the packages once in the R Console:
+
+```r
+install.packages(c("ggplot2", "dplyr", "knitr", "rmarkdown"))
+```
+
+Run the setup chunk and then the sections in order. The final simulation
+of non-Normal errors is optional.
+
+## During the seminar
+
+Congressional election data introduce least squares, fitted values,
+coefficients, and the connection between correlation and explained variation.
+We distinguish a linear conditional mean from a useful linear approximation
+to a curved relationship, then examine residuals, leverage, and influence.
+
+District demographics illustrate how changing the measurement scale changes
+coefficient interpretation. We discuss coefficient uncertainty, predictions,
+and a simulated randomized fundraising experiment. Its treatment coefficient
+is a difference in means; a bootstrap that resamples within each treatment
+arm allows the two outcome distributions to have different variances.
+
+## After class
+
+Complete **B5**, due **Wednesday, December 9, at 1:30 p.m. Pacific**,
+in your private assignment repository. Its four parts cover election
+regression, log-scale interpretation, a treatment-effect bootstrap, and
+sensitivity to the 1878 election in a historical study. Data and diagnostic
+scaffolding are supplied; no data downloads or merges are needed.
+
+Run `Rscript checks/check-b5.R`, render and inspect the report, then commit
+and push **both the completed QMD and newly rendered HTML**. The checks
+assess completion and execution, not the quality of statistical reasoning.
+See [Assignments](../../assignments.qmd) for the submission workflow.

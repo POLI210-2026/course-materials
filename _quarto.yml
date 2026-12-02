@@ -57,6 +57,11 @@ project:
     - lectures/11-hypothesis-testing/hypothesis-testing-demo.qmd
     - lectures/11-hypothesis-testing/hypothesis-testing-demo.html
     - lectures/11-hypothesis-testing/seminar11-demo.zip
+    - lectures/12-simple-linear-regression/regression-slides.html
+    - lectures/12-simple-linear-regression/regression-slides.pdf
+    - lectures/12-simple-linear-regression/regression-demo.qmd
+    - lectures/12-simple-linear-regression/regression-demo.html
+    - lectures/12-simple-linear-regression/seminar12-demo.zip
 
 website:
   title: "POLI 210"

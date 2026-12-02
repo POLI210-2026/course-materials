@@ -42,6 +42,22 @@ All assignments are due at **1:30 p.m.**
 | **A7** | Hypothesis tests, paired comparisons, and power | Dec. 2 |
 | **B5** | Simple regression with political data | Dec. 9 |
 
+## B5: what does a regression line tell us?
+
+**Due December 9 at 1:30 p.m. Pacific.** B5 has four parts worth **100 points**:
+congressional election regression, interpretation on log scales, a bootstrap
+for a randomized treatment coefficient, and residual/leverage analysis of a
+historical election. See the [Seminar 12 materials](meetings/12-simple-linear-regression/index.qmd)
+for examples. Allow about **2.5–3 hours**. Data, bootstrap code, and diagnostic
+scaffolding are supplied; no downloads or merges are needed.
+
+Accept the invitation to your private B5 repository and clone it as a new
+RStudio project. Complete the code and written responses in `b5-regression.qmd`,
+enable completed answer chunks, and run `Rscript checks/check-b5.R`.
+Render and inspect a fresh HTML. Commit and push **both the completed QMD and
+current HTML**, then inspect the latest GitHub Actions run. The automated
+checks assess completion and execution, not statistical accuracy or reasoning.
+
 ## A7: hypothesis tests, paired comparisons, and power
 
 **Due December 2 at 1:30 p.m. Pacific.** A7 develops PSD Exercises
